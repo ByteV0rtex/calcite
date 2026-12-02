@@ -1,0 +1,9 @@
+#!/bin/sh
+# Commits in this repo show only ByteV0rtex: drop any Claude attribution
+# lines (Co-Authored-By: Claude…, Claude-Session:…, Generated with Claude).
+msg="$1"
+tmp="$msg.tmp.$$"
+grep -viE '^(co-authored-by: claude|claude-session:)|generated with \[?claude' "$msg" > "$tmp"
+# Drop trailing blank lines left behind.
+awk 'NF { for (i = 0; i < blank; i++) print ""; blank = 0; print; next } { blank++ }' "$tmp" > "$msg"
+rm -f "$tmp"

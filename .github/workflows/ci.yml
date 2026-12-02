@@ -22,6 +22,25 @@ env:
   CARGO_INCREMENTAL: 0
 
 jobs:
+  # Commits in this repo show only ByteV0rtex: fail if any carries Claude
+  # attribution (see CLAUDE.md).
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No Claude attribution
+        run: |
+          bad=$(git log --format='%h %s%n%b' HEAD | grep -iE '^[0-9a-f]{7,} |co-authored-by: claude|claude-session:|generated with \[?claude' \
+            | grep -iB1 -E 'co-authored-by: claude|claude-session:|generated with \[?claude' | grep -E '^[0-9a-f]{7,} ' || true)
+          if [ -n "$bad" ]; then
+            echo "These commits carry Claude attribution, which this repo doesn't allow:"
+            echo "$bad"
+            exit 1
+          fi
+
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
@@ -200,14 +219,44 @@ jobs:
           CALCITE_CURSEFORGE_KEY: ${{ secrets.CALCITE_CURSEFORGE_KEY }}
         run: |
           EDITION=ibsmp scripts/package-macos.sh
-          "dist/9IB SMP.app/Contents/MacOS/calcite" help
+          # Install it from the .dmg like a player would, start it, and check
+          # it stays up and opens its data folder (a test folder here; the
+          # real edition shares Calcite's).
+          mnt=$(mktemp -d)
+          hdiutil attach -nobrowse -readonly -mountpoint "$mnt" dist/9IB-SMP-*.dmg
+          ditto "$mnt/9IB SMP.app" "$HOME/Applications/9IB SMP.app"
+          hdiutil detach "$mnt"
+          app="$HOME/Applications/9IB SMP.app/Contents/MacOS"
+          test -x "$app/calcite-login"
+          "$app/calcite" help
+          CALCITE_DATA_ID=CalciteCI9 "$app/calcite" &
+          pid=$!
+          sleep 25
+          kill -0 $pid
+          grep -E "backend init finished .*: ok" "$HOME/Library/Application Support/CalciteCI9/calcite.log"
+          kill $pid
 
       - name: 9/IB edition (Windows installer)
         if: runner.os == 'Windows' && ((github.event_name == 'workflow_dispatch' && inputs.release) || startsWith(github.ref, 'refs/tags/'))
         shell: pwsh
         env:
           CALCITE_CURSEFORGE_KEY: ${{ secrets.CALCITE_CURSEFORGE_KEY }}
-        run: scripts/package-windows.ps1 -Edition ibsmp
+        run: |
+          scripts/package-windows.ps1 -Edition ibsmp
+          # Install it silently like a player would, start it, and check it
+          # stays up and opens its data folder (a test folder here).
+          $setup = (Get-ChildItem dist\9IB-SMP-*-setup.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\9IB SMP'
+          if (-not (Test-Path "$dir\calcite-login.exe")) { throw "9/IB SMP not installed in $dir" }
+          $env:CALCITE_DATA_ID = 'CalciteCI9'
+          $app = Start-Process "$dir\9IB SMP.exe" -PassThru
+          Start-Sleep 25
+          if ($app.HasExited) { throw "9/IB SMP quit by itself (exit $($app.ExitCode))" }
+          $log = Join-Path $env:APPDATA 'CalciteCI9\calcite.log'
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern 'backend init finished .*: ok' -Quiet)) { throw 'the data folder did not open' }
+          Stop-Process -Id $app.Id
 
       - uses: actions/upload-artifact@v4
         if: (github.event_name == 'workflow_dispatch' && inputs.release) || startsWith(github.ref, 'refs/tags/')
