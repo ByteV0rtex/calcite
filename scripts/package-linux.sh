@@ -56,7 +56,7 @@ Version: $VERSION
 Section: games
 Priority: optional
 Architecture: $DEB_ARCH
-Depends: libc6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libx11-xcb1, libxcb1, libfontconfig1, libfreetype6, libgtk-3-0, libwebkit2gtk-4.1-0
+Depends: libc6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1, libx11-xcb1, libxcb1, libfontconfig1, libfreetype6, libgtk-3-0, libwebkit2gtk-4.1-0, libseccomp2
 Recommends: mesa-vulkan-drivers
 Installed-Size: $(du -sk "$DEB_ROOT/usr" | cut -f1)
 Maintainer: ByteV0rtex <https://github.com/ByteV0rtex/calcite>
