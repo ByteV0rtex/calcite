@@ -1,0 +1,87 @@
+diff --git a/packages/app-lib/src/state/app_analytics.rs b/packages/app-lib/src/state/app_analytics.rs
+index e3644a4..b05b1ed 100644
+--- a/packages/app-lib/src/state/app_analytics.rs
++++ b/packages/app-lib/src/state/app_analytics.rs
+@@ -1,3 +1,5 @@
++// Calcite builds (native-events) switch analytics off, leaving most of this unused.
++#![cfg_attr(feature = "native-events", allow(unused))]
+ use modrinth_app_analytics_sdk::types::enums::{AppArch, AppOs};
+ use modrinth_app_analytics_sdk::types::event::AppEventType;
+ use modrinth_app_analytics_sdk::{AppAnalytics, AppAnalyticsParameters};
+@@ -22,6 +24,16 @@ pub(crate) async fn init(
+     pool: &SqlitePool,
+     telemetry: bool,
+ ) -> Option<AppAnalytics> {
++    // Calcite never sends analytics, whatever the setting says, and keeps no
++    // installation ID for them.
++    #[cfg(feature = "native-events")]
++    {
++        let _ = telemetry;
++        let _ = sync_installation_id(pool, false).await;
++        return None;
++    }
++    #[cfg(not(feature = "native-events"))]
++    {
+     let installation_id = match sync_installation_id(pool, telemetry).await {
+         Ok(installation_id) => installation_id,
+         Err(error) => {
+@@ -69,6 +81,7 @@ pub(crate) async fn init(
+             None
+         }
+     }
++    }
+ }
+ 
+ /// Replaces this installation's analytics ID with a new UUIDv4 and returns
+diff --git a/packages/app-lib/src/state/db.rs b/packages/app-lib/src/state/db.rs
+index d3dc0af..301368a 100644
+--- a/packages/app-lib/src/state/db.rs
++++ b/packages/app-lib/src/state/db.rs
+@@ -42,7 +42,12 @@ async fn open_migrated_app_db(db_path: &Path) -> crate::Result<Pool<Sqlite>> {
+         );
+     }
+ 
+-    sqlx::migrate!().run(&pool).await?;
++    // A newer Calcite (or the 9/IB edition, which shares the data folder)
++    // may have upgraded the database already; an older build must still
++    // open it instead of failing on the migrations it doesn't know.
++    let mut migrator = sqlx::migrate!();
++    migrator.set_ignore_missing(true);
++    migrator.run(&pool).await?;
+     record_current_app_version(&pool).await?;
+ 
+     if let Err(err) = stale_data_cleanup(&pool).await {
+diff --git a/packages/app-lib/src/util/fetch.rs b/packages/app-lib/src/util/fetch.rs
+index 38465f1..b679f18 100644
+--- a/packages/app-lib/src/util/fetch.rs
++++ b/packages/app-lib/src/util/fetch.rs
+@@ -26,6 +26,7 @@ use tokio::sync::Semaphore;
+ use tokio::{fs::File, io::AsyncReadExt, io::AsyncWriteExt};
+ use tracing::{debug, info, warn};
+ 
++#[cfg_attr(feature = "native-events", allow(dead_code))]
+ pub const DOWNLOAD_META_HEADER: &str = "modrinth-download-meta";
+ 
+ #[derive(Debug, derive_more::Display, Clone, Copy, Serialize, Deserialize)]
+@@ -47,6 +48,7 @@ pub struct DownloadMeta {
+ }
+ 
+ impl DownloadMeta {
++    #[cfg_attr(feature = "native-events", allow(dead_code))]
+     pub fn to_header_value(&self) -> String {
+         serde_json::to_string(self).unwrap_or_default()
+     }
+@@ -962,6 +964,13 @@ async fn fetch_advanced_with_target(
+         None
+     };
+ 
++    // Calcite doesn't tell Modrinth why a file is downloaded.
++    #[cfg(feature = "native-events")]
++    let download_meta_header: Option<(String, String)> = {
++        let _ = download_meta;
++        None
++    };
++    #[cfg(not(feature = "native-events"))]
+     let download_meta_header = download_meta
+         .map(|m| (DOWNLOAD_META_HEADER.to_string(), m.to_header_value()));
+ 

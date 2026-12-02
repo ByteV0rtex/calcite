@@ -1,8 +1,8 @@
 diff --git a/packages/app-lib/Cargo.toml b/packages/app-lib/Cargo.toml
-index 816d7ee..2746dbc 100644
+index f6f9932..0c2d15e 100644
 --- a/packages/app-lib/Cargo.toml
 +++ b/packages/app-lib/Cargo.toml
-@@ -144,6 +144,8 @@ winreg = { workspace = true }
+@@ -146,6 +146,8 @@ winreg = { workspace = true }
  cli = ["dep:indicatif"]
  export-ts = ["dep:postcard-bindgen", "dep:ts-rs"]
  tauri = ["dep:postcard", "dep:tauri"]
@@ -192,7 +192,7 @@ index 0e2c04a..46725a8 100644
  mod launcher;
  mod logger;
 diff --git a/packages/app-lib/src/state/process.rs b/packages/app-lib/src/state/process.rs
-index ea85747..f50854e 100644
+index 8bded90..8c1cddc 100644
 --- a/packages/app-lib/src/state/process.rs
 +++ b/packages/app-lib/src/state/process.rs
 @@ -2,7 +2,7 @@ use crate::ErrorKind;
@@ -202,9 +202,9 @@ index ea85747..f50854e 100644
 -#[cfg(feature = "tauri")]
 +#[cfg(any(feature = "tauri", feature = "native-events"))]
  use crate::event::{LogEvent, LogPayload};
- use crate::util::io::IOError;
+ use crate::util::io::{IOError, OpenMode, open_no_follow};
  use crate::util::rpc::RpcServer;
-@@ -748,7 +748,7 @@ impl Process {
+@@ -897,7 +897,7 @@ impl Process {
              }
          }
  
@@ -213,7 +213,7 @@ index ea85747..f50854e 100644
          {
              let event_state = crate::EventState::get();
              let _ = event_state.send(crate::event::AppEvent::Log(LogPayload {
-@@ -756,7 +756,7 @@ impl Process {
+@@ -905,7 +905,7 @@ impl Process {
                  event: LogEvent::Log4j(event.clone()),
              }));
          }
@@ -222,7 +222,7 @@ index ea85747..f50854e 100644
          {
              let _ = (instance_id, event);
          }
-@@ -765,7 +765,7 @@ impl Process {
+@@ -914,7 +914,7 @@ impl Process {
      fn emit_legacy_log(instance_id: &str, message: &str) {
          push_log_line(instance_id, message.to_string());
  
@@ -231,7 +231,7 @@ index ea85747..f50854e 100644
          {
              let event_state = crate::EventState::get();
              let _ = event_state.send(crate::event::AppEvent::Log(LogPayload {
-@@ -775,7 +775,7 @@ impl Process {
+@@ -924,7 +924,7 @@ impl Process {
                  },
              }));
          }

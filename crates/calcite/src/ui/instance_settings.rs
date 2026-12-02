@@ -540,6 +540,7 @@ impl InstanceSettings {
                 force_fullscreen: Some(self.fullscreen),
                 game_resolution: Some(size),
                 hooks: Some(hooks),
+                sandbox: None,
                 visible_tabs: None,
             }),
             ..Default::default()
