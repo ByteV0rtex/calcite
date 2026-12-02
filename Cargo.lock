@@ -1103,7 +1103,7 @@ dependencies = [
 
 [[package]]
 name = "calcite"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "anyhow",
  "base64 0.23.1",
@@ -1139,7 +1139,7 @@ dependencies = [
 
 [[package]]
 name = "calcite-core"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1174,7 +1174,7 @@ dependencies = [
 
 [[package]]
 name = "calcite-login"
-version = "0.1.2"
+version = "0.1.3"
 dependencies = [
  "tao",
  "url",
